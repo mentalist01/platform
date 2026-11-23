@@ -25,12 +25,15 @@ export function normalizeParticipationPlans(value) {
 export function participationPlanAt(member, day = participationDay(Date.now())) {
   return normalizeParticipationPlans(member?.participationPlans).filter(p => p.from <= day).at(-1) || {mode: 'all', slots: [], from: ''};
 }
-export function isGroupLessonAssigned(group, studentId, lesson) {
+export function isGroupLessonAssigned(group, studentId, lesson, { preservePaidHistory = false } = {}) {
   if (typeof lesson?.participationOverrides?.[studentId] === 'boolean') return lesson.participationOverrides[studentId];
   const member = group?.members?.find(m => m.studentId === studentId);
   if (!member) return false;
   const occurrence = participationOccurrence(lesson);
   const instant = Date.parse(lesson?.startAt || `${occurrence.day}T${occurrence.time || '00:00'}:00+03:00`);
+  // A recurring template may be undated; check membership on its concrete occurrence.
+  const joinedAt = Date.parse(member.joinedAt);
+  if (!preservePaidHistory && member.addedAfterStart && Number.isFinite(instant) && instant < joinedAt) return false;
   const plan = normalizeParticipationPlans(member.participationPlans).filter(p=>p.from<=occurrence.day
     && (!p.effectiveAt || Date.parse(p.effectiveAt)<=instant)).at(-1) || {mode:'all',slots:[]};
   return plan.mode === 'all' || plan.slots.includes(lesson?.participationSlot || occurrence.slot);

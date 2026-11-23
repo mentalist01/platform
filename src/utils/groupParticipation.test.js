@@ -21,6 +21,23 @@ test('rescheduling an assigned lesson preserves its participation slot and norma
   assert.equal(isGroupLessonAssigned(group,'a',{...moved,participationOverrides:{}}),true);
   assert.deepEqual(moved.participationOverrides,{a:true});
 });
+
+test('late enrolment does not assign earlier lessons, including an earlier slot on the same day', () => {
+  const group = normalizeLearningGroup({ id: 'g', teacherId: 't', name: 'Group', members: [
+    { studentId: 'first', joinedAt: '2026-10-26T12:00:00+03:00' },
+    { studentId: 'late', joinedAt: '2026-11-19T18:00:00+03:00', addedAfterStart: true },
+  ] });
+  const prior = { date: '2026-11-17', time: '16:00', participantIds: ['first', 'late'] };
+  const sameDay = { date: '2026-11-19', time: '17:00' };
+  const afterJoin = { date: '2026-11-19', time: '19:00' };
+  assert.deepEqual(requiredGroupLessonParticipants(group, prior), ['first']);
+  assert.equal(isGroupLessonAssigned(group, 'late', sameDay), false);
+  assert.equal(isGroupLessonAssigned(group, 'late', afterJoin), true);
+  assert.equal(isGroupLessonAssigned(group, 'late', { weekdayKey: 'thursday', time: '19:00' }), true);
+  assert.equal(isGroupLessonAssigned(group, 'late', { ...prior, participationOverrides: { late: true } }), true);
+  assert.equal(isGroupLessonAssigned(group, 'late', prior, { preservePaidHistory: true }), true);
+  assert.equal(isGroupLessonAssigned(group, 'late', { ...prior, participationOverrides: { late: false } }, { preservePaidHistory: true }), false);
+});
 test('saving or editing a plan today preserves lessons that already started today',()=>{
   const group={members:[{studentId:'a',participationPlans:[
     {from:'2026-10-01',effectiveAt:'2026-10-01T09:00:00+03:00',mode:'selected',slots:['thursday|12:00']},

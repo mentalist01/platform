@@ -10401,17 +10401,17 @@ const resolveGroupParticipationOccurrence = (entry, readContext = null) => {
     && (entry.lessonId ? l.id === entry.lessonId : participationOccurrence(l).day === parts.day && participationOccurrence(l).time === parts.time));
   return lesson ? {...entry, participationSlot:lesson.participationSlot,participationOverrides:lesson.participationOverrides || {},absenceWaivers:lesson.absenceWaivers || {}} : entry;
 };
-const isGroupEntryAssigned = (entry, studentId, groupValue = null, readContext = null) => {
+const isGroupEntryAssigned = (entry, studentId, groupValue = null, readContext = null, options = {}) => {
   if (!entry?.isLearningGroupEvent && !entry?.groupId) return true;
   if (getLearningSubscriptionOccurrence(studentId, entry, readContext)) return true;
   const group = groupValue || (readContext ? readContext.groups() : readLearningGroupsDb()).find(g => g.id === entry.groupId);
-  return Boolean(group && isGroupLessonAssigned(group, studentId, resolveGroupParticipationOccurrence(entry, readContext)));
+  return Boolean(group && isGroupLessonAssigned(group, studentId, resolveGroupParticipationOccurrence(entry, readContext), options));
 };
 const isGroupEntryAbsenceWaived = (entry, studentId, readContext = null) => Boolean(
   entry?.groupId && isGroupLessonAbsenceWaived(resolveGroupParticipationOccurrence(entry, readContext), studentId)
 );
-const isGroupEntryChargeable = (entry, studentId, readContext = null) => (
-  !isGroupEntryAbsenceWaived(entry, studentId, readContext) && isGroupEntryAssigned(entry, studentId, null, readContext)
+const isGroupEntryChargeable = (entry, studentId, readContext = null, options = {}) => (
+  !isGroupEntryAbsenceWaived(entry, studentId, readContext) && isGroupEntryAssigned(entry, studentId, null, readContext, options)
 );
 const getGroupEntryStudentSourceIds = (entry, studentId, readContext = null) => {
   const teacherId = entry.teacherId || (readContext ? readContext.groups() : readLearningGroupsDb()).find(g=>g.id===entry.groupId)?.teacherId;
@@ -18100,7 +18100,9 @@ const getWalletOccurrences = (teacherId, student, entry, marks, entries, readCon
         eligible: !isTeacherCalendarLessonCancelled(teacherId, event, dayKey, marks)
           && !isTeacherCalendarLessonCancelled(teacherId, { ...event, id: source.paymentSourceId || source.id }, dayKey, marks)
           && !isExplicitTrialLesson(event) && !trialKeys.some(key => marks[key]) && !getLearningSubscriptionOccurrence(student.id, event, readContext)
-          && (!source.groupId || isGroupEntryChargeable(source, student.id, readContext)),
+          && (!source.groupId || isGroupEntryChargeable(event, student.id, readContext, {
+            preservePaidHistory: Boolean(marks[markKey] || aliases.some(key => marks[key])),
+          })),
       });
     }
   }

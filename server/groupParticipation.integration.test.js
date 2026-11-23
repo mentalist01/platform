@@ -14,9 +14,11 @@ test('individual group plans control schedule, debt, feedback and attendance whi
   const now=Date.now(),before=new Date(now-40*86400000).toISOString();
   const occurrence=offset=>`${participationDay(now+offset*86400000)}T20:00:00+03:00`;
   write('teachers',[{id:'t',code:'teacher',name:'Teacher',createdAt:before}]);
-  write('students',['a','b'].map(id=>({id,teacherId:'t',code:id,name:id,grade:'11',studyStatus:'active',createdAt:before})));
-  write('tests',{});write('mock-exams',[]);write('progress',Object.fromEntries(['a','b'].map(id=>[id,{schedule:[],homeworks:[],mockAttempts:{}}])));
-  write('learning-groups',[{id:'g',teacherId:'t',name:'Группа',status:'active',startedAt:before,createdAt:before,pricePerLesson:1000,members:['a','b'].map(studentId=>({studentId,status:'active',joinedAt:before}))}]);
+  const ids = ['a', 'b', 'late'];
+  write('students',ids.map(id=>({id,teacherId:'t',code:id,name:id,grade:'11',studyStatus:'active',createdAt:before})));
+  write('tests',{});write('mock-exams',[]);write('progress',Object.fromEntries(ids.map(id=>[id,{schedule:[],homeworks:[],mockAttempts:{}}])));
+  write('learning-groups',[{id:'g',teacherId:'t',name:'Группа',status:'active',startedAt:before,createdAt:before,pricePerLesson:1000,
+    members:ids.map(studentId=>({studentId,status:'active',joinedAt:studentId==='late'?occurrence(-4):before,addedAfterStart:studentId==='late'}))}]);
   const lessons=[['past-required',-5],['past-other',-3],['future-required',2],['future-other',4]].map(([id,offset])=>({id,groupId:'g',teacherId:'t',participantIds:['a','b'],startAt:occurrence(offset),durationMinutes:60,topic:id,source:'availability-plan',scheduleEntryId:'seed:'+id,status:offset<0?'completed':'scheduled',createdAt:before,updatedAt:before,...(offset<0?{completedAt:occurrence(offset)}:{})}));
   write('learning-lesson-sessions',lessons);
   write('learning-attendance',['past-required','past-other'].map(sessionId=>({sessionId,groupId:'g',teacherId:'t',studentId:'a',status:'absent',presentSeconds:0})));
@@ -30,6 +32,7 @@ test('individual group plans control schedule, debt, feedback and attendance whi
   const teacher=(await call('/api/login',null,{code:'teacher'},'POST')).token;
   const a=(await call('/api/login',null,{code:'a'},'POST')).token;
   const b=(await call('/api/login',null,{code:'b'},'POST')).token;
+  const late=(await call('/api/login',null,{code:'late'},'POST')).token;
   const planRoute='/api/learning-groups/g/members/a/participation';
   const slots=[participationOccurrence(lessons[2]).slot];
   await call(planRoute,a,{mode:'all'},'PUT',403);
@@ -40,6 +43,10 @@ test('individual group plans control schedule, debt, feedback and attendance whi
   const schedule=await call('/api/student-schedule',a);
   const rows=schedule;
   const payment = row => row.payment.statesByDate[row.date];
+  const lateRows = await call('/api/student-schedule',late);
+  assert.ok(!lateRows.some(e=>e.lessonId==='past-required'),'Lessons before joining are not added as debt');
+  assert.equal(payment(lateRows.find(e=>e.lessonId==='past-other')).status,'unpaid','Lessons after joining are still owed');
+  assert.ok(lateRows.some(e=>e.lessonId==='future-required'),'Late enrolment keeps upcoming lessons');
   assert.ok(rows.some(e=>e.lessonId==='future-required'));
   assert.ok(!rows.some(e=>e.lessonId==='future-other'));
   assert.equal(payment(rows.find(e=>e.lessonId==='past-required')).status,'unpaid','Missing a mandatory lesson does not cancel its price');
