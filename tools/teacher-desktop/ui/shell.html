@@ -3,15 +3,31 @@
 <head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>IVAN100 Учитель</title><link rel="stylesheet" href="shell.css"></head>
 <body>
   <header class="appbar">
-    <a class="brand" href="#" id="brand" aria-label="Открыть кабинет"><img src="../assets/icon.png" alt=""><span>IVAN100<small>Учитель</small></span></a>
-    <nav aria-label="Инструменты преподавателя"><button data-action="cabinet" class="active">Кабинет</button><button data-action="recorder">Пульт записи <span class="dot" id="recorder-dot"></span></button><button data-action="archive">Архив и теория</button></nav>
-    <div class="tools"><button data-action="updates" class="tool" id="updates-button" title="Автоматические обновления приложения">Обновления <span id="update-badge" role="status"></span></button><button data-action="accounts" class="tool" title="Сохранённые коды преподавателей">Входы</button><button data-action="downloads" class="tool" title="Загрузки (Ctrl+J)"><span class="download-icon">↓</span> Загрузки <span id="download" role="status"></span></button><button data-action="help" class="help" title="Как пользоваться приложением" aria-label="Инструкция">?</button></div>
+    <a class="brand" href="#" id="brand" aria-label="Открыть кабинет" title="Кабинет · Ctrl+1"><img src="../assets/icon.png" alt=""><span>IVAN100</span></a>
+    <div class="workspace-tabs">
+      <button class="browser-refresh" data-action="tab-reload" id="tab-reload" title="Обновить текущую вкладку · Ctrl+R / F5" aria-label="Обновить текущую вкладку">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5M20 10a8 8 0 1 0 .1 4"/></svg>
+      </button>
+      <div class="platform-tabs" id="platform-tabs" role="tablist" aria-label="Вкладки платформы"></div>
+      <button class="browser-new-tab" data-action="tab-new" title="Новая вкладка · Ctrl+T" aria-label="Новая вкладка">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <nav class="lesson-tools" aria-label="Записи и материалы">
+      <button type="button" class="toolbar-action" data-action="recorder" title="Пульт записи · Ctrl+2" aria-label="Пульт записи">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3"/></svg>
+        <span class="toolbar-label">Запись</span><span class="dot" id="recorder-dot" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="toolbar-action" data-action="archive" title="Архив и теория · Ctrl+3" aria-label="Архив и теория">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6a9 9 0 0 0-9-2v14a9 9 0 0 1 9 2 9 9 0 0 1 9-2V4a9 9 0 0 0-9 2zm0 0v14"/></svg>
+        <span class="toolbar-label">Архив и теория</span>
+      </button>
+    </nav>
+    <button type="button" class="toolbar-action toolbar-more" data-action="tools-menu" title="Загрузки, входы, обновления и справка" aria-label="Ещё" aria-haspopup="menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      <span class="toolbar-label">Ещё</span><span class="toolbar-indicator" id="toolbar-indicator" aria-hidden="true" hidden></span>
+    </button>
   </header>
-  <div class="browserbar">
-    <button class="browser-refresh" data-action="tab-reload" id="tab-reload" title="Обновить текущую вкладку · Ctrl+R / F5" aria-label="Обновить текущую вкладку">↻</button>
-    <div class="platform-tabs" id="platform-tabs" role="tablist" aria-label="Вкладки платформы"></div>
-    <button class="browser-new-tab" data-action="tab-new" title="Новая вкладка · Ctrl+T" aria-label="Новая вкладка">+</button>
-  </div>
   <section id="update-notice" class="update-notice" role="status" hidden><div><strong id="notice-title">Доступна новая версия</strong><p id="notice-message">Обновите приложение после урока.</p></div><button class="primary" data-action="apply-update" id="notice-update">Обновить</button></section>
   <main class="overlay" id="overlay">
     <section class="welcome"><span class="eyebrow">IVAN100 / РАБОЧЕЕ МЕСТО</span><h1 id="heading">Открываем ваш кабинет</h1><p id="message">Расписание, ученики и уроки — в одном окне.</p><div id="loading" class="spinner" aria-label="Загрузка"></div><div class="actions" id="error-actions" hidden><button data-action="retry" class="primary">Попробовать ещё раз</button><button data-action="recorder">Открыть пульт</button></div></section>

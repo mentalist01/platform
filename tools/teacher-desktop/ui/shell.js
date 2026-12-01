@@ -11,16 +11,23 @@ async function showHelp() { if (updates.open) updates.close(); await window.teac
 help.addEventListener('close', () => { if (!updates.open) window.teacherApp.action('help-close'); });
 window.teacherApp.onHelp(showHelp);
 document.getElementById('brand').addEventListener('click', event => { event.preventDefault(); window.teacherApp.action('cabinet'); });
+const tabList = document.getElementById('platform-tabs');
+function revealActiveTab() {
+  tabList.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+window.addEventListener('resize', revealActiveTab);
 document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', async () => {
   if (button.dataset.action === 'help') { await showHelp(); return; }
   if (button.dataset.action === 'updates') { await showUpdates(); return; }
   if (button.dataset.action === 'recording-settings') help.close();
   button.disabled = true;
-  try { await window.teacherApp.action(button.dataset.action); } finally { button.disabled = false; if (latestState) render(latestState); }
+  const action = button.dataset.action;
+  const anchor = action === 'tools-menu' ? button.getBoundingClientRect().left : undefined;
+  try { await window.teacherApp.action(action, anchor); } finally { button.disabled = false; if (latestState) render(latestState); }
 }));
 function renderTabs(state) {
   if(tabPointer)return;
-  const list=document.getElementById('platform-tabs');
+  const list=tabList;
   const focusedId=document.activeElement?.closest?.('[role="tab"]')?.dataset.tabId;
   list.replaceChildren();
   for(const tab of state.tabs||[]) {
@@ -40,7 +47,7 @@ function renderTabs(state) {
     list.append(item);
   }
   if(focusedId)list.querySelector('[data-tab-id="'+CSS.escape(state.activeTabId)+'"]')?.focus();
-  list.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  revealActiveTab();
   document.getElementById('tab-reload').classList.toggle('is-loading',state.page==='loading');
   document.querySelector('[data-action="tab-new"]').disabled=(state.tabs?.length||0)>=12;
 }
@@ -49,7 +56,6 @@ function render(state) {
   renderTabs(state);
   document.getElementById('version').textContent = `Версия ${state.version}`;
   document.getElementById('recorder-dot').classList.toggle('ready', state.recorderReady);
-  document.getElementById('download').textContent = state.download || (state.downloadCount ? `· ${state.downloadCount}` : '');
   document.getElementById('overlay').hidden = state.page === 'ready';
   document.getElementById('heading').textContent = state.page === 'error' ? 'Не удалось открыть кабинет' : 'Открываем ваш кабинет';
   document.getElementById('message').textContent = state.page === 'error' ? 'Проверьте подключение к интернету и попробуйте снова. Пульт и записи на компьютере доступны отдельно.' : 'Расписание, ученики и уроки — в одном окне.';
@@ -72,8 +78,9 @@ function render(state) {
   document.getElementById('update-title').textContent = title;
   document.getElementById('update-message').textContent = message;
   document.getElementById('update-version').textContent = `Установлена версия ${state.version}`;
-  document.getElementById('update-badge').textContent = update.status === 'ready' ? '●' : update.status === 'downloading' ? `${update.percent || 0}%` : '';
-  document.getElementById('updates-button').title = title;
+  const toolbarIndicator = document.getElementById('toolbar-indicator');
+  toolbarIndicator.hidden = update.status !== 'ready' && !state.download;
+  toolbarIndicator.parentElement.title = state.download || (update.status === 'ready' ? title : 'Загрузки, входы, обновления и справка');
   document.getElementById('update-progress').hidden = update.status !== 'downloading';
   document.getElementById('update-progress').value = update.percent || 0;
   document.getElementById('check-updates').disabled = ['checking', 'downloading', 'ready', 'development'].includes(update.status);

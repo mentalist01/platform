@@ -29,6 +29,7 @@ const recordingPrivacy = new RecordingPrivacy({
   },
 });
 const TITLE = 'IVAN100 Учитель';
+const TOOLBAR_HEIGHT = 42;
 const SHELL_PAGE = path.join(__dirname, 'ui/shell.html');
 const PICKER_PAGE = path.join(__dirname, 'ui/sharing.html');
 const PANEL_PAGE = path.join(__dirname, 'ui/panel.html');
@@ -99,7 +100,7 @@ function showUpdateNotice() { return ['available', 'waiting', 'downloading', 're
 function updateBounds() {
   if (!mainWindow || !platformView) return;
   const [width, height] = mainWindow.getContentSize();
-  const offset = mainWindow.isFullScreen() ? 0 : 80 + (showUpdateNotice() ? 64 : 0);
+  const offset = mainWindow.isFullScreen() ? 0 : TOOLBAR_HEIGHT + (showUpdateNotice() ? 64 : 0);
   platformTabs?.setBounds({ x: 0, y: offset, width, height: Math.max(0, height - offset) });
   const content = mainWindow.getContentBounds();
   utilityWindow?.setBounds({ x: content.x + Math.max(0, width - 438), y: content.y + offset + 8, width: Math.min(430, width), height: Math.max(1, Math.min(610, height - offset - 16)) });
@@ -108,6 +109,25 @@ function panelState() { return { kind: panelKind, downloads: downloads.list(), a
 function pushPanel() { if (utilityWindow && !utilityWindow.isDestroyed()) utilityWindow.webContents.send('panel:update', panelState()); }
 function showPanel(kind) { panelKind = kind; panelOpen = true; utilityWindow?.showInactive(); pushPanel(); }
 function closePanel() { panelOpen = false; utilityWindow?.hide(); void recordingPrivacy.set('accounts', false).catch(() => {}); }
+async function toggleUtilityPanel(kind) {
+  if (panelOpen && panelKind === kind) { closePanel(); return; }
+  if (kind === 'accounts') await recordingPrivacy.set('accounts', true);
+  showPanel(kind);
+}
+function openToolsMenu(anchor) {
+  const [width] = mainWindow.getContentSize();
+  const x = Number.isFinite(anchor) ? Math.min(width, Math.max(0, Math.round(anchor))) : width;
+  const sent = state.downloadCount ? ' · ' + state.downloadCount : '';
+  Menu.buildFromTemplate([
+    { label: 'Загрузки' + sent, click: () => void toggleUtilityPanel('downloads') },
+    { label: 'Сохранённые входы', click: () => void toggleUtilityPanel('accounts').catch(error => {
+      void dialog.showMessageBox(mainWindow, { message: error.message, buttons: ['ОК'] });
+    }) },
+    { type: 'separator' },
+    { label: 'Обновления приложения', click: () => mainWindow.webContents.send('shell:show-updates') },
+    { label: 'Справка', click: () => mainWindow.webContents.send('shell:show-help') },
+  ]).popup({ window: mainWindow, x, y: TOOLBAR_HEIGHT });
+}
 function validPanel(event) { return utilityWindow && event.sender === utilityWindow.webContents && event.senderFrame === event.sender.mainFrame && policy.isLocalPage(event.senderFrame.url, PANEL_PAGE); }
 function validPlatformEvent(event) { return ownedPlatform(event.sender) && event.senderFrame === event.sender.mainFrame; }
 function detachedForContents(contents){return [...detachedTabs.values()].find(host=>host.tab.view.webContents===contents);}
@@ -362,7 +382,8 @@ ipcMain.handle('shell:action', async (event, action, value) => {
   if (action === 'recording-settings') return openLink('https://ivan100.ru/?desktop=teacher&view=recording');
   if (action === 'retry') return platformTabs.reload();
   if (typeof action === 'string' && action.startsWith('tab-')) return tabAction(action, value);
-  if (action === 'downloads' || action === 'accounts') { if (panelOpen && panelKind === action) closePanel(); else { if (action === 'accounts') await recordingPrivacy.set('accounts', true); showPanel(action); } return; }
+  if (action === 'downloads' || action === 'accounts') return toggleUtilityPanel(action);
+  if (action === 'tools-menu') return openToolsMenu(value);
   if (action === 'help-open') { closePanel(); platformTabs.setOverlay(true); return; }
   if (action === 'help-close') { platformTabs.setOverlay(false); return; }
   if (action === 'check-updates') return updates?.check();
